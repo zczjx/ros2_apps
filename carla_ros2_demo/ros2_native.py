@@ -13,6 +13,7 @@ import argparse
 import json
 import logging
 import math
+import random
 import signal
 
 import carla
@@ -68,6 +69,29 @@ def _setup_vehicle(world, config, spawn_point=0):
         attach_to=None)
 
 
+def _spawn_traffic(client, world, traffic_manager, hero, number, seed=0):
+    """在 hero 附近生成 number 辆 autopilot 的 NPC 车, 返回 actor id 列表 (退出时要销毁)。"""
+    if number <= 0:
+        return []
+    rng = random.Random(seed)
+    traffic_manager.set_random_device_seed(seed)
+    center = hero.get_location()
+    points = sorted(world.get_map().get_spawn_points(), key=lambda t: t.location.distance(center))
+    points = [p for p in points if p.location.distance(center) > 8.0][:number]   # 避开 hero 自己的出生点
+
+    bps = [b for b in world.get_blueprint_library().filter("vehicle.*")
+           if int(b.get_attribute("number_of_wheels")) == 4]
+    batch = []
+    for sp in points:
+        bp = rng.choice(bps)
+        bp.set_attribute("role_name", "npc")
+        batch.append(carla.command.SpawnActor(bp, sp).then(
+            carla.command.SetAutopilot(carla.command.FutureActor, True, traffic_manager.get_port())))
+    ids = [r.actor_id for r in client.apply_batch_sync(batch, True) if not r.error]
+    logging.info("Spawned %d / %d NPC vehicles", len(ids), len(points))
+    return ids
+
+
 def _setup_sensors(world, vehicle, sensors_config):
     bp_library = world.get_blueprint_library()
 
@@ -106,6 +130,8 @@ def main(args):
     world = None
     vehicle = None
     sensors = []
+    npc_ids = []
+    client = None
     original_settings = None
 
     try:
@@ -133,6 +159,8 @@ def main(args):
 
         vehicle.set_autopilot(True)
 
+        npc_ids = _spawn_traffic(client, world, traffic_manager, vehicle, args.traffic, args.seed)
+
         truth_pub = _make_truth_publisher(args.truth_topic) if args.truth_topic else None
 
         logging.info("Running...")
@@ -152,6 +180,9 @@ def main(args):
         for sensor in sensors:
             sensor.destroy()
 
+        if npc_ids and client:
+            client.apply_batch([carla.command.DestroyActor(i) for i in npc_ids])
+
         if vehicle:
             vehicle.destroy()
 
@@ -162,6 +193,8 @@ if __name__ == '__main__':
     argparser.add_argument('--port', metavar='P', default=2000, type=int, help='TCP port of CARLA Simulator (default: 2000)')
     argparser.add_argument('-f', '--file', default='', required=True, help='File to be executed')
     argparser.add_argument('--spawn-point', default=0, type=int, help='index of the spawn point (default: 0)')
+    argparser.add_argument('--traffic', default=0, type=int, metavar='N', help='spawn N autopilot NPC vehicles around the hero (default: 0)')
+    argparser.add_argument('--seed', default=0, type=int, help='random seed for NPC blueprints / traffic manager (default: 0)')
     argparser.add_argument('--truth-topic', default='/carla/hero/ground_truth', help="nav_msgs/Odometry ground truth topic, '' to disable")
     argparser.add_argument('-v', '--verbose', action='store_true', dest='debug', help='print debug information')
 

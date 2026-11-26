@@ -57,6 +57,39 @@
                 "noise_gyro_bias_y": 0.0, 
                 "noise_gyro_bias_z": 0.005
             }
+        },
+        {
+            "type": "sensor.other.radar",
+            "id": "radar",
+            "spawn_point": {"x": 2.3, "y": 0.0, "z": 1.0, "roll": 0.0, "pitch": 0.0, "yaw": 0.0},
+            "attributes": {
+                "horizontal_fov": 30,
+                "vertical_fov": 10,
+                "range": 100,
+                "points_per_second": 10000
+            }
+        },
+        {
+            "type": "sensor.other.radar",
+            "id": "radar_fl",
+            "spawn_point": {"x": 2.0, "y": 0.8, "z": 0.7, "roll": 0.0, "pitch": 0.0, "yaw": 45.0},
+            "attributes": {
+                "horizontal_fov": 90,
+                "vertical_fov": 10,
+                "range": 60,
+                "points_per_second": 6000
+            }
+        },
+        {
+            "type": "sensor.other.radar",
+            "id": "radar_fr",
+            "spawn_point": {"x": 2.0, "y": -0.8, "z": 0.7, "roll": 0.0, "pitch": 0.0, "yaw": -45.0},
+            "attributes": {
+                "horizontal_fov": 90,
+                "vertical_fov": 10,
+                "range": 60,
+                "points_per_second": 6000
+            }
         }
     ]
 }
